@@ -1,0 +1,56 @@
+{
+  "name": "skill-family-eval",
+  "version": "0.1.0",
+  "private": false,
+  "description": "轻量跨模型动态评测引擎：密封判据金库（Oracle Vault）、评委一致性校准、SFA 反伪造单向硬闸与三层可重算 S/A/B/C 验收计分卡。",
+  "author": "广州市风荷科技有限公司",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ifoohoo/skill-family-eval.git"
+  },
+  "homepage": "https://ifoohoo.github.io/skill-family-eval-site/",
+  "bugs": {
+    "url": "https://github.com/ifoohoo/skill-family-eval/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2 <23"
+  },
+  "bin": {
+    "skill-family-eval": "./bin/skill-eval.mjs",
+    "skill-eval": "./bin/skill-eval.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./oracle-vault": "./src/oracle-vault.mjs",
+    "./judge-calibration": "./src/judge-calibration.mjs",
+    "./sfa-hard-gate": "./src/sfa-hard-gate.mjs",
+    "./scorecard-engine": "./src/scorecard-engine.mjs",
+    "./eval-conclusion": "./src/eval-conclusion.mjs",
+    "./schemas/oracle-commitment.schema.json": "./schemas/oracle-commitment.schema.json",
+    "./schemas/scorecard.schema.json": "./schemas/scorecard.schema.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "schemas",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "skill-family-contracts": "0.39.2",
+    "skill-family-harness-node": "0.39.2"
+  },
+  "devDependencies": {
+    "skill-family-execution-driver": "0.1.0"
+  },
+  "scripts": {
+    "check": "node --check bin/skill-eval.mjs src/*.mjs test/*.test.mjs && node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

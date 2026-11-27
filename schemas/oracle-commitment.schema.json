@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skill-family.dev/schemas/skill-eval/oracle-commitment.schema.json",
+  "title": "SkillEvalOracleCommitment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "suiteId",
+    "committedAt",
+    "caseCount",
+    "cases",
+    "isolation",
+    "vaultDigestSha256",
+    "commitmentDigestSha256"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "skill-eval.oracle-commitment"
+    },
+    "suiteId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "committedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 64
+    },
+    "caseCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "relativePath",
+          "assertionCount",
+          "caseDigestSha256"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "relativePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assertionCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "caseDigestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "isolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceDisjointVerified",
+        "promptZeroLeakageVerified",
+        "symlinkFreeVerified"
+      ],
+      "properties": {
+        "workspaceDisjointVerified": {
+          "const": true
+        },
+        "promptZeroLeakageVerified": {
+          "const": true
+        },
+        "symlinkFreeVerified": {
+          "const": true
+        }
+      }
+    },
+    "vaultDigestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commitmentDigestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
