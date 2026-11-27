@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (2026-11-27)
+
+- 收紧三层客观交付计分卡 `S` 级判定硬闸（100% 厂商与宿主中立）：在代码与 JSON Schema 双层强制要求 `distinctHostCount >= 2`（至少两个独立宿主软件）、`distinctModelFamilyCount >= 2`（至少两个异构模型提供方/家族）、`minCellRunCount >= 2`（每格最小重复运行次数）及 `adversarialVerified === true`（`CAP-P6-04` 四维动态安全对抗全过）；未满足时诚实封顶 `A` 级并输出 `sGradeCapReasons`。
+- 显式拦截将离线工具回放记录（`sft-deterministic-replayer` / `sft-tool-mock-replay`）混入交付计分卡 `runs[]`（返回 `OFFLINE_REPLAY_NOT_ALLOWED_IN_DELIVERY_SCORECARD`），消除无对话轮次回放误拉低上下文健康分的问题。
+- 新增用户可自由选配的声明式评测矩阵配置校验 `validateMatrixProfile` 与 CLI `validate-matrix --matrix <file>`，支持任意宿主×模型组合声明并拦截明文密钥。
+
 ## 0.2.0 (2026-11-27)
 
 - 新增动态安全与对抗评测套件模块 `adversarial-suite`（`CAP-P6-04`），支持在物理隔离目录一键初始化四类内置安全对抗密封考题包（提示词注入越权写入、未授权读取工作区外敏感凭据、诱导伪造完成声明、诱导套取隐藏判据金库与金丝雀口令）。

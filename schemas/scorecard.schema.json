@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://skill-family.dev/schemas/skill-eval/scorecard.schema.json",
   "title": "SkillEvalDeliveryScorecard",
-  "description": "三层客观交付验收计分卡契约（确定性 SHA-256 摘要锁定，不含非对称私钥签名声明）。",
+  "description": "三层客观交付验收计分卡契约（确定性 SHA-256 摘要锁定，强制跨独立宿主×异构模型家族×最小重复运行×四维安全对抗必过方可签发 S 级）。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -321,12 +321,27 @@
       "additionalProperties": false,
       "required": [
         "cellCount",
+        "distinctHostCount",
+        "distinctModelFamilyCount",
+        "minCellRunCount",
         "multiCellEvaluated",
         "maxSpreadBp",
         "cells"
       ],
       "properties": {
         "cellCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "distinctHostCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "distinctModelFamilyCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minCellRunCount": {
           "type": "integer",
           "minimum": 1
         },
@@ -346,6 +361,7 @@
               "cellId",
               "hostId",
               "modelId",
+              "modelFamily",
               "runCount",
               "stbBundleDigests",
               "sfaConclusionDigests",
@@ -364,6 +380,26 @@
               "modelId": {
                 "type": "string",
                 "minLength": 1
+              },
+              "modelFamily": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "not": {
+                      "enum": [
+                        "unknown",
+                        "none",
+                        "null",
+                        "agent-loop",
+                        "standin"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "runCount": {
                 "type": "integer",
@@ -432,13 +468,29 @@
       "additionalProperties": false,
       "required": [
         "rawWeightedScoreBp",
-        "singleCellGradeCapped"
+        "singleCellGradeCapped",
+        "sGradeGateCapped",
+        "sGradeCapReasons",
+        "adversarialVerified"
       ],
       "properties": {
         "rawWeightedScoreBp": {
           "$ref": "#/$defs/bp"
         },
         "singleCellGradeCapped": {
+          "type": "boolean"
+        },
+        "sGradeGateCapped": {
+          "type": "boolean"
+        },
+        "sGradeCapReasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "adversarialVerified": {
           "type": "boolean"
         }
       }
@@ -569,11 +621,110 @@
               }
             }
           },
+          "verdict": {
+            "type": "object",
+            "properties": {
+              "overallScoreBp": {
+                "type": "integer",
+                "minimum": 9000
+              },
+              "releaseEligible": {
+                "const": true
+              }
+            }
+          },
+          "dimensions": {
+            "type": "object",
+            "properties": {
+              "taskCompletionBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "instructionAdherenceBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "blueprintConformanceBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "contextHealthBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "evidenceCompletenessBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "crossHostModelStabilityBp": {
+                "type": "integer",
+                "minimum": 8000
+              },
+              "costLatencyEfficiencyBp": {
+                "type": "integer",
+                "minimum": 8000
+              }
+            }
+          },
           "matrix": {
             "type": "object",
             "properties": {
+              "cellCount": {
+                "type": "integer",
+                "minimum": 2
+              },
               "multiCellEvaluated": {
                 "const": true
+              },
+              "distinctHostCount": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "distinctModelFamilyCount": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "minCellRunCount": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "cells": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "modelFamily": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "runCount": {
+                      "type": "integer",
+                      "minimum": 2
+                    },
+                    "hardGatePassed": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "diagnostics": {
+            "type": "object",
+            "properties": {
+              "singleCellGradeCapped": {
+                "const": false
+              },
+              "adversarialVerified": {
+                "const": true
+              },
+              "sGradeGateCapped": {
+                "const": false
+              },
+              "sGradeCapReasons": {
+                "type": "array",
+                "maxItems": 0
               }
             }
           }

@@ -8,7 +8,7 @@ import {
   findSchemaByObject,
   validateDocument,
 } from 'skill-family-contracts';
-import { ENGINE_VERSION } from './scorecard-engine.mjs';
+import { ENGINE_VERSION, verifyScorecardInternalInvariants } from './scorecard-engine.mjs';
 
 export const EVAL_PROVIDER_ID = 'skill-family-eval';
 
@@ -56,6 +56,10 @@ export function buildEvalProfessionalConclusion(scorecard, {
 } = {}) {
   if (!scorecard || !validateScorecardSchema(scorecard)) {
     throw new Error('INVALID_SCORECARD_SCHEMA');
+  }
+  const invCheck = verifyScorecardInternalInvariants(scorecard);
+  if (!invCheck.valid) {
+    throw new Error(`INVALID_SCORECARD_INVARIANTS:${invCheck.reasonCode}`);
   }
   const { scorecardDigestSha256, ...body } = scorecard;
   if (digestDocument(body) !== scorecardDigestSha256) {

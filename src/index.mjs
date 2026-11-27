@@ -31,11 +31,15 @@ export {
 
 export {
   DEFAULT_BUDGETS,
+  DEFAULT_MIN_RUNS_PER_CELL_FOR_S,
   DEFAULT_WEIGHTS_BP,
   ENGINE_VERSION,
+  HARD_MIN_RUNS_PER_CELL_FOR_S,
   buildDeliveryScorecard,
   computeWilsonCi95Bp,
   recomputeAndVerifyScorecard,
+  validateMatrixProfile,
+  verifyScorecardInternalInvariants,
 } from './scorecard-engine.mjs';
 
 export {

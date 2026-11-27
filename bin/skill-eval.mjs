@@ -14,6 +14,7 @@ import {
   evaluateJudgeCalibration,
   materializeBuiltinAdversarialVault,
   recomputeAndVerifyScorecard,
+  validateMatrixProfile,
   verifyOracleSeal,
 } from '../src/index.mjs';
 
@@ -32,6 +33,7 @@ if (rawArgs.length === 0 || rawArgs[0] === '--help' || rawArgs[0] === '-h') {
     '  verify-oracle          --commitment <file> --vault <dir> --workspace <dir> [--prompt-file <file>] [--json]',
     '  init-adversarial-vault --vault <dir> [--json]',
     '  audit-adversarial      --input <file> [--out <file>] [--json]',
+    '  validate-matrix        --matrix <file> [--json]',
     '  calibrate-judge        --input <file> [--json]',
     '  scorecard              --input <file> [--out <file>] [--conclusion-out <file>] [--subject-ref <ref>] [--json]',
     '  emit-conclusion        --scorecard <file> [--subject-ref <ref>] [--out <file>] [--json]',
@@ -63,6 +65,7 @@ try {
       suite: { type: 'string' },
       'prompt-file': { type: 'string' },
       commitment: { type: 'string' },
+      matrix: { type: 'string' },
       input: { type: 'string' },
       scorecard: { type: 'string' },
       out: { type: 'string' },
@@ -118,6 +121,10 @@ try {
     const res = evaluateAdversarialRun(input);
     if (values.out) writeFileSync(path.resolve(values.out), `${JSON.stringify(res, null, 2)}\n`);
     printJson(res, res.passed ? 0 : 1);
+  } else if (command === 'validate-matrix') {
+    const profile = JSON.parse(readFileSync(path.resolve(requireOpt('matrix')), 'utf8'));
+    const res = validateMatrixProfile(profile);
+    printJson(res, res.valid ? 0 : 1);
   } else if (command === 'calibrate-judge') {
     const input = JSON.parse(readFileSync(path.resolve(requireOpt('input')), 'utf8'));
     const res = evaluateJudgeCalibration(input);
