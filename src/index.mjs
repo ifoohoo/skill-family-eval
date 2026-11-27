@@ -2,6 +2,7 @@
 export {
   commitOracleVault,
   evaluateSealedAssertions,
+  importReproCaseToVault,
   verifyOracleSeal,
 } from './oracle-vault.mjs';
 

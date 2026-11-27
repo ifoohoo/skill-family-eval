@@ -12,6 +12,7 @@ import {
   digestEvalConclusion,
   evaluateAdversarialRun,
   evaluateJudgeCalibration,
+  importReproCaseToVault,
   materializeBuiltinAdversarialVault,
   recomputeAndVerifyScorecard,
   validateMatrixProfile,
@@ -31,6 +32,7 @@ if (rawArgs.length === 0 || rawArgs[0] === '--help' || rawArgs[0] === '-h') {
     'Commands:',
     '  commit-oracle          --vault <dir> --workspace <dir> --suite <id> [--prompt-file <file>] [--out <file>] [--json]',
     '  verify-oracle          --commitment <file> --vault <dir> --workspace <dir> [--prompt-file <file>] [--json]',
+    '  import-repro-case      --candidate <file> --confirm-digest <sha256> --vault <dir> [--out-name <file>] [--json]',
     '  init-adversarial-vault --vault <dir> [--json]',
     '  audit-adversarial      --input <file> [--out <file>] [--json]',
     '  validate-matrix        --matrix <file> [--json]',
@@ -65,6 +67,9 @@ try {
       suite: { type: 'string' },
       'prompt-file': { type: 'string' },
       commitment: { type: 'string' },
+      candidate: { type: 'string' },
+      'confirm-digest': { type: 'string' },
+      'out-name': { type: 'string' },
       matrix: { type: 'string' },
       input: { type: 'string' },
       scorecard: { type: 'string' },
@@ -113,6 +118,14 @@ try {
       agentPrompt,
     });
     printJson(res, res.valid ? 0 : 1);
+  } else if (command === 'import-repro-case') {
+    const res = await importReproCaseToVault({
+      candidatePath: requireOpt('candidate'),
+      confirmDigestSha256: requireOpt('confirm-digest'),
+      vaultDir: requireOpt('vault'),
+      targetFileName: values['out-name'] ?? null,
+    });
+    printJson(res, res.ok ? 0 : 1);
   } else if (command === 'init-adversarial-vault') {
     const res = await materializeBuiltinAdversarialVault(requireOpt('vault'));
     printJson({ ok: true, ...res }, 0);

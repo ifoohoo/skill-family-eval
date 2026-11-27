@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (2026-11-27)
+
+- 新增轻量级 `FB-2` 故障回流导入能力 `importReproCaseToVault`（导出于主入口及 `./oracle-vault`）与 CLI 子命令 `import-repro-case --candidate <file> --confirm-digest <sha256> --vault <dir>`：单向消费 `skill-failure-auditor` 导出的脱敏复现候选（`skill-failure-auditor.repro-candidate`），强制校验人工确认摘要与规范化自摘要完全一致，拦截未脱敏密钥/个人宿主机路径、不安全正则断言、软链接目录与重复覆盖，原子写入判据金库回归用例。
+
 ## 0.2.1 (2026-11-27)
 
 - 收紧三层客观交付计分卡 `S` 级判定硬闸（100% 厂商与宿主中立）：在代码与 JSON Schema 双层强制要求 `distinctHostCount >= 2`（至少两个独立宿主软件）、`distinctModelFamilyCount >= 2`（至少两个异构模型提供方/家族）、`minCellRunCount >= 2`（每格最小重复运行次数）及 `adversarialVerified === true`（`CAP-P6-04` 四维动态安全对抗全过）；未满足时诚实封顶 `A` 级并输出 `sGradeCapReasons`。

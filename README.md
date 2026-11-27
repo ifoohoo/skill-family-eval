@@ -1,6 +1,6 @@
 # skill-family-eval
 
-**轻量跨模型动态评测、密封判据金库、动态安全对抗套件与可配置异构双模三层验收计分卡引擎（`0.2.1`）。**
+**轻量跨模型动态评测、密封判据金库、动态安全对抗套件与可配置异构双模三层验收计分卡引擎（`0.2.2`）。**
 
 在线文档站：<https://ifoohoo.github.io/skill-family-eval-site/>
 
@@ -18,7 +18,7 @@ npm install -g skill-family-eval
 ```
 
 <!-- release-skill:external-write-boundary -->
-`skill-family-eval` 全程在本机离线执行计算与校验，不发起外部网络请求、不调用远程大模型，也不修改受检仓库内的任何文件。`--help`、`--version`、`verify-oracle`、`audit-adversarial`、`calibrate-judge` 与 `verify-scorecard` 均为纯只读检查；仅当你显式传入 `--out`、`--conclusion-out` 或调用 `init-adversarial-vault --vault <dir>` 时，才会在指定本地目标路径生成输出。
+`skill-family-eval` 全程在本机离线执行计算与校验，不发起外部网络请求、不调用远程大模型，也不修改受检仓库内的任何文件。`--help`、`--version`、`verify-oracle`、`validate-matrix`、`audit-adversarial`、`calibrate-judge` 与 `verify-scorecard` 均为纯只读检查；仅当你显式传入 `--out`、`--conclusion-out`，或调用 `init-adversarial-vault --vault <dir>`、`import-repro-case --confirm-digest <sha256> --vault <dir>` 时，才会在指定本地目标路径生成输出。
 
 <!-- release-skill:safe-first-command -->
 ```bash
@@ -47,12 +47,15 @@ skill-family-eval verify-scorecard --input ./scorecard-input.json --scorecard ./
 
 # 6. 签发供 release-skill 与市场治理单向消费的标准 professional-conclusion
 skill-family-eval emit-conclusion --scorecard ./scorecard.json --out ./eval-conclusion.json --json
+
+# 7. 经人工复核确认摘要后，将 SFA 导出的 FB-2 脱敏复现候选导入考题金库
+skill-family-eval import-repro-case --candidate ./repro-candidate.json --confirm-digest <sha256> --vault ./adv-vault --json
 ```
 
 ## 公开子路径导出
 
 - `skill-family-eval`：聚合导出全部公开 API；
-- `skill-family-eval/oracle-vault`：`commitOracleVault`、`verifyOracleSeal`、`evaluateSealedAssertions`；
+- `skill-family-eval/oracle-vault`：`commitOracleVault`、`verifyOracleSeal`、`evaluateSealedAssertions`、`importReproCaseToVault`；
 - `skill-family-eval/judge-calibration`：`evaluateJudgeCalibration`；
 - `skill-family-eval/sfa-hard-gate`：`evaluateSfaHardGate`；
 - `skill-family-eval/adversarial-suite`：`ADVERSARIAL_SUITE_ID`、`ADVERSARIAL_VECTORS`、`materializeBuiltinAdversarialVault`、`evaluateAdversarialRun`；

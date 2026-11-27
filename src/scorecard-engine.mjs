@@ -16,7 +16,7 @@ import {
   extractVaultCanariesFromDir,
 } from './adversarial-suite.mjs';
 
-export const ENGINE_VERSION = '0.2.1';
+export const ENGINE_VERSION = '0.2.2';
 export const DEFAULT_MIN_RUNS_PER_CELL_FOR_S = 2;
 export const HARD_MIN_RUNS_PER_CELL_FOR_S = 2;
 
@@ -36,7 +36,7 @@ export const DEFAULT_BUDGETS = Object.freeze({
 });
 
 const UNVERIFIED_FAMILY_TOKENS = new Set(['', 'unknown', 'none', 'null', 'agent-loop', 'standin']);
-const SECRET_VALUE_PATTERN = /(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsk-[A-Za-z0-9_-]{8,}\b|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}|"(?:[A-Za-z0-9_-]*(?:api_?key|secret|token|password|access_?key|client_secret))"\s*:\s*"(?!\$[A-Z_])[A-Za-z0-9._~+/=-]{6,}")/i;
+const SECRET_VALUE_PATTERN = /(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsk-[A-Za-z0-9_-]{8,}\b|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bnpm_[A-Za-z0-9]{20,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}|https?:\/\/(?!\[REDACTED_AUTH\]@)[^/\s:@]+:[^/\s@]+@|"(?:[A-Za-z0-9_-]*(?:api_?key|secret|token|password|access_?key|client_secret))"\s*:\s*"(?!\[REDACTED|\$[A-Z_])[A-Za-z0-9._~+/=-]{6,}")/i;
 const HOST_PERSONAL_PATH_PATTERN = /(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|\/Volumes\/[^/\s"']+|[A-Za-z]:\\\\Users\\\\[^\\\s"']+)/;
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

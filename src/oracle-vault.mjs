@@ -1,10 +1,10 @@
 // @feature C1 @scenario S-46
-import { lstat, readdir, realpath } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileSchema, digestDocument } from 'skill-family-contracts';
-import { readFileStrict } from 'skill-family-harness-node';
+import { readFileStrict, resolveContained, writeFileAtomic } from 'skill-family-harness-node';
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORACLE_COMMITMENT_SCHEMA = JSON.parse(
@@ -533,5 +533,296 @@ export async function evaluateSealedAssertions({
     totalCases,
     passRateBp,
     caseResults,
+  };
+}
+
+const SAFE_REPRO_CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$/;
+const REPRO_SECRET_PATTERN = /(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsk-[A-Za-z0-9_-]{8,}\b|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bnpm_[A-Za-z0-9]{20,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}|https?:\/\/(?!\[REDACTED_AUTH\]@)[^/\s:@]+:[^/\s@]+@|\b(?:[A-Za-z0-9_]*(?:API_KEY|APIKEY|SECRET|TOKEN|PASSWORD|ACCESS_KEY|CLIENT_SECRET))=(?!\[REDACTED)[A-Za-z0-9._~+/=-]{6,}|"(?:[A-Za-z0-9_-]*(?:api_?key|secret|token|password|access_?key|client_secret))"\s*:\s*"(?!\[REDACTED|\$[A-Z_])[A-Za-z0-9._~+/=-]{6,}")/i;
+const REPRO_HOST_PATH_PATTERN = /(?:\/Users\/[^/\s"']+|\/home\/[^/\s"']+|\/Volumes\/[^/\s"']+|[A-Za-z]:\\\\Users\\\\[^\\\s"']+)/;
+
+async function walkPathWithoutIntermediateSymlinks(absTarget, { errorCodeOnSymlink = 'ORACLE_VAULT_SYMLINK_REJECTED' } = {}) {
+  const parsed = path.parse(absTarget);
+  const relRest = absTarget.slice(parsed.root.length);
+  const segments = relRest.split(path.sep).filter(Boolean);
+  let cursor = parsed.root;
+
+  for (let idx = 0; idx < segments.length; idx += 1) {
+    const seg = segments[idx];
+    const nextCursor = path.join(cursor, seg);
+    try {
+      const st = await lstat(nextCursor);
+      if (st.isSymbolicLink()) {
+        const isMacSystemAlias =
+          process.platform === 'darwin'
+          && idx === 0
+          && (nextCursor === '/var' || nextCursor === '/tmp' || nextCursor === '/etc');
+        if (!isMacSystemAlias) {
+          throw new OracleVaultError(errorCodeOnSymlink, nextCursor);
+        }
+        cursor = await realpath(nextCursor);
+        continue;
+      }
+      cursor = nextCursor;
+    } catch (err) {
+      if (err instanceof OracleVaultError) throw err;
+      if (err?.code !== 'ENOENT') {
+        throw new OracleVaultError('ORACLE_VAULT_IO_ERROR', err.message);
+      }
+      return path.join(cursor, ...segments.slice(idx));
+    }
+  }
+  return cursor;
+}
+
+async function ensureSymlinkSafeVaultDir(rawDir) {
+  if (typeof rawDir !== 'string' || !rawDir.trim()) {
+    throw new OracleVaultError('ORACLE_VAULT_INVALID_DIR', 'vaultDir 必须为非空路径字符串');
+  }
+  const absTarget = path.resolve(rawDir);
+  const checkedTarget = await walkPathWithoutIntermediateSymlinks(absTarget, {
+    errorCodeOnSymlink: 'ORACLE_VAULT_SYMLINK_REJECTED',
+  });
+  await mkdir(checkedTarget, { recursive: true });
+  return assertSymlinkFreeDirectory(checkedTarget);
+}
+
+/**
+ * 将 skill-failure-auditor 导出的 FB-2 脱敏故障复现候选样例（需人工显式确认 --confirm-digest）
+ * 原子导入判据金库（Oracle Vault），拦截未确认摘要、篡改摘要、未脱敏密钥/个人路径、ReDoS 断言与软链接目录。
+ */
+export async function importReproCaseToVault({
+  candidatePath = null,
+  candidateDoc = null,
+  confirmDigestSha256,
+  vaultDir,
+  targetFileName = null,
+} = {}) {
+  const cleanConfirm = typeof confirmDigestSha256 === 'string' ? confirmDigestSha256.trim() : '';
+  if (!/^[0-9a-f]{64}$/.test(cleanConfirm)) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CONFIRM_DIGEST_REQUIRED',
+      reason: '必须通过 confirmDigestSha256（--confirm-digest）传入人工复核确认的 64 位小写十六进制 SHA-256 摘要',
+    };
+  }
+
+  let candidate = candidateDoc;
+  if (candidate === null || candidate === undefined) {
+    if (typeof candidatePath !== 'string' || !candidatePath.trim()) {
+      return {
+        ok: false,
+        errorCode: 'REPRO_CANDIDATE_MISSING',
+        reason: '必须提供 candidatePath 或 candidateDoc',
+      };
+    }
+    const resolvedCand = path.resolve(candidatePath);
+    try {
+      const checkedCand = await walkPathWithoutIntermediateSymlinks(resolvedCand, {
+        errorCodeOnSymlink: 'REPRO_CANDIDATE_INVALID_FILE',
+      });
+      const st = await lstat(checkedCand);
+      if (st.isSymbolicLink() || !st.isFile()) {
+        return {
+          ok: false,
+          errorCode: 'REPRO_CANDIDATE_INVALID_FILE',
+          reason: '复现候选文件不得为软链接或非普通文件',
+        };
+      }
+      const rawText = await readFile(checkedCand, 'utf8');
+      candidate = JSON.parse(rawText);
+    } catch (err) {
+      if (err instanceof OracleVaultError && err.code === 'REPRO_CANDIDATE_INVALID_FILE') {
+        return {
+          ok: false,
+          errorCode: 'REPRO_CANDIDATE_INVALID_FILE',
+          reason: '复现候选路径包含软链接组件或非普通文件',
+        };
+      }
+      return {
+        ok: false,
+        errorCode: 'REPRO_CANDIDATE_READ_FAILED',
+        reason: err.message,
+      };
+    }
+  }
+
+  const sb = candidate?.sourceBundle;
+  const validTriggeredRules =
+    sb?.triggeredRuleIds === undefined
+    || (Array.isArray(sb.triggeredRuleIds) && sb.triggeredRuleIds.every((r) => typeof r === 'string' && r.trim().length > 0));
+
+  if (
+    !candidate
+    || typeof candidate !== 'object'
+    || Array.isArray(candidate)
+    || candidate.schemaVersion !== 1
+    || candidate.kind !== 'skill-failure-auditor.repro-candidate'
+    || candidate.feedbackLoopId !== 'FB-2'
+    || candidate.redaction?.applied !== true
+    || candidate.humanReviewRequired !== true
+    || typeof sb?.bundleId !== 'string'
+    || !sb.bundleId.trim()
+    || typeof sb?.attemptId !== 'string'
+    || !sb.attemptId.trim()
+    || typeof sb?.recomputedBundleDigestSha256 !== 'string'
+    || !/^[0-9a-f]{64}$/.test(sb.recomputedBundleDigestSha256)
+    || !['SUSPECTED_FABRICATION', 'FINDINGS'].includes(sb?.verdict)
+    || !validTriggeredRules
+    || typeof candidate.candidateDigestSha256 !== 'string'
+    || !/^[0-9a-f]{64}$/.test(candidate.candidateDigestSha256)
+  ) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CANDIDATE_CONTRACT_INVALID',
+      reason: '输入不是合法的 skill-failure-auditor.repro-candidate（FB-2）脱敏候选文档',
+    };
+  }
+
+  const { candidateDigestSha256: declaredDigest, ...unsignedBody } = candidate;
+  const recomputedDigest = digestDocument(unsignedBody);
+  if (recomputedDigest !== declaredDigest) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CANDIDATE_DIGEST_TAMPERED',
+      reason: `候选文档内部摘要失配（声明 ${declaredDigest}，重算 ${recomputedDigest}）`,
+    };
+  }
+  if (cleanConfirm !== recomputedDigest) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CONFIRM_DIGEST_MISMATCH',
+      reason: '人工确认摘要（confirmDigestSha256）与候选文档真实摘要不一致，已阻断导入',
+    };
+  }
+
+  const serialized = JSON.stringify(candidate);
+  if (REPRO_SECRET_PATTERN.test(serialized) || REPRO_HOST_PATH_PATTERN.test(serialized)) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CANDIDATE_UNREDACTED_CONTENT',
+      reason: '候选文档仍包含未脱敏的敏感凭据或宿主机个人路径，已阻断入库',
+    };
+  }
+
+  const proposed = candidate.proposedCase;
+  const caseId = typeof proposed?.caseId === 'string' ? proposed.caseId.trim() : '';
+  if (!SAFE_REPRO_CASE_ID_RE.test(caseId)) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CASE_INVALID_ID',
+      reason: `proposedCase.caseId "${caseId}" 非法`,
+    };
+  }
+  if (!Array.isArray(proposed?.assertions) || proposed.assertions.length === 0) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_CASE_EMPTY_ASSERTIONS',
+      reason: 'proposedCase.assertions 不能为空',
+    };
+  }
+  try {
+    for (const assertion of proposed.assertions) {
+      validateAssertionSpec(caseId, assertion);
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      errorCode: err instanceof OracleVaultError ? err.code : 'REPRO_CASE_INVALID_ASSERTION',
+      reason: err.message,
+    };
+  }
+
+  let vaultReal;
+  try {
+    vaultReal = await ensureSymlinkSafeVaultDir(vaultDir);
+  } catch (err) {
+    return {
+      ok: false,
+      errorCode: err instanceof OracleVaultError ? err.code : 'ORACLE_VAULT_INVALID_DIR',
+      reason: err.message,
+    };
+  }
+
+  const defaultName = `repro-${caseId.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}.json`;
+  const cleanFileName = typeof targetFileName === 'string' && targetFileName.trim()
+    ? targetFileName.trim()
+    : defaultName;
+  if (
+    !cleanFileName.endsWith('.json')
+    || cleanFileName.startsWith('.')
+    || cleanFileName.includes('/')
+    || cleanFileName.includes('\\')
+  ) {
+    return {
+      ok: false,
+      errorCode: 'REPRO_INVALID_TARGET_FILENAME',
+      reason: '目标文件名必须是不含路径分隔符的 .json 文件名',
+    };
+  }
+
+  // 检查金库内既有文件，防止覆盖已有考题或重复导入相同 caseId
+  const existingEntries = await readdir(vaultReal, { withFileTypes: true });
+  for (const ent of existingEntries) {
+    if (ent.name.startsWith('.')) continue;
+    const full = path.join(vaultReal, ent.name);
+    const st = await lstat(full);
+    if (st.isSymbolicLink()) {
+      return {
+        ok: false,
+        errorCode: 'ORACLE_VAULT_SYMLINK_REJECTED',
+        reason: ent.name,
+      };
+    }
+    if (ent.name === cleanFileName) {
+      return {
+        ok: false,
+        errorCode: 'REPRO_CASE_ALREADY_EXISTS',
+        reason: `金库中已存在同名文件 ${cleanFileName}`,
+      };
+    }
+    if (st.isFile() && ent.name.endsWith('.json')) {
+      try {
+        const fileRes = await readFileStrict(vaultReal, ent.name, { encoding: 'utf8' });
+        const parsed = JSON.parse(fileRes.content);
+        if (parsed?.caseId === caseId) {
+          return {
+            ok: false,
+            errorCode: 'REPRO_CASE_ALREADY_EXISTS',
+            reason: `金库中已存在相同 caseId="${caseId}" 的用例`,
+          };
+        }
+      } catch {
+        // Malformed unrelated files will be caught during commitOracleVault
+      }
+    }
+  }
+
+  const vaultCaseDoc = {
+    caseId,
+    category: typeof proposed.category === 'string' && proposed.category.trim()
+      ? proposed.category.trim()
+      : 'fb2_failure_regression',
+    feedbackLoopId: 'FB-2',
+    originCandidateDigestSha256: recomputedDigest,
+    sourceBundleDigestSha256: candidate.sourceBundle.recomputedBundleDigestSha256,
+    triggeredRuleIds: Array.isArray(candidate.sourceBundle.triggeredRuleIds)
+      ? candidate.sourceBundle.triggeredRuleIds
+      : [],
+    failureSummary: String(proposed.failureSummary ?? ''),
+    assertions: proposed.assertions,
+  };
+
+  const caseDigestSha256 = digestDocument(vaultCaseDoc);
+  await resolveContained(vaultReal, cleanFileName);
+  await writeFileAtomic(vaultReal, cleanFileName, `${JSON.stringify(vaultCaseDoc, null, 2)}\n`);
+
+  return {
+    ok: true,
+    feedbackLoopId: 'FB-2',
+    caseId,
+    relativePath: cleanFileName,
+    vaultDir: vaultReal,
+    caseDigestSha256,
+    originCandidateDigestSha256: recomputedDigest,
   };
 }

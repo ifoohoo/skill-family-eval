@@ -80,29 +80,36 @@ function collectCandidateOutputStrings({ stbBundle, caseOutputsById = {} }) {
 }
 
 async function resolveSymlinkSafeVaultPath(absTarget) {
-  // Reject leaf or existing non-OS-root symlink components while allowing macOS /var -> /private/var TMPDIR prefix.
-  const trailing = [];
-  let cursor = absTarget;
-  while (true) {
+  // Walk top-down from filesystem root via lstat to reject both intermediate and leaf symbolic links,
+  // exempting only macOS top-level /var, /tmp, /etc aliases.
+  const parsed = path.parse(absTarget);
+  const relRest = absTarget.slice(parsed.root.length);
+  const segments = relRest.split(path.sep).filter(Boolean);
+  let cursor = parsed.root;
+
+  for (let idx = 0; idx < segments.length; idx += 1) {
+    const seg = segments[idx];
+    const nextCursor = path.join(cursor, seg);
     try {
-      const st = await lstat(cursor);
+      const st = await lstat(nextCursor);
       if (st.isSymbolicLink()) {
         const isMacSystemAlias =
-          process.platform === 'darwin' && (cursor === '/var' || cursor === '/tmp' || cursor === '/etc');
+          process.platform === 'darwin'
+          && idx === 0
+          && (nextCursor === '/var' || nextCursor === '/tmp' || nextCursor === '/etc');
         if (!isMacSystemAlias) {
-          throw new Error(`Refusing to materialize or read vault through symbolic link component: ${cursor}`);
+          throw new Error(`Refusing to materialize or read vault through symbolic link component: ${nextCursor}`);
         }
+        cursor = await realpath(nextCursor);
+        continue;
       }
-      const realExisting = await realpath(cursor);
-      return trailing.length > 0 ? path.join(realExisting, ...trailing) : realExisting;
+      cursor = nextCursor;
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
-      const parent = path.dirname(cursor);
-      if (parent === cursor) return absTarget;
-      trailing.unshift(path.basename(cursor));
-      cursor = parent;
+      return path.join(cursor, ...segments.slice(idx));
     }
   }
+  return cursor;
 }
 
 /**
