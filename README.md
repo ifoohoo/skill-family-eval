@@ -1,6 +1,6 @@
 # skill-family-eval
 
-**轻量跨模型动态评测、密封判据金库与三层可重算交付验收计分卡引擎（`0.1.0`）。**
+**轻量跨模型动态评测、密封判据金库、动态安全对抗套件与三层可重算交付验收计分卡引擎（`0.2.0`）。**
 
 在线文档站：<https://ifoohoo.github.io/skill-family-eval-site/>
 
@@ -18,7 +18,7 @@ npm install -g skill-family-eval
 ```
 
 <!-- release-skill:external-write-boundary -->
-`skill-family-eval` 全程在本机离线执行计算与校验，不发起外部网络请求、不调用远程大模型，也不修改受检仓库或考题金库内的任何文件。`--help`、`--version`、`verify-oracle`、`calibrate-judge` 与 `verify-scorecard` 均为纯只读检查；仅当你显式传入 `--out` 或 `--conclusion-out` 路径时，才会将事前承诺、计分卡或单向专业结论写入指定本地目标文件。
+`skill-family-eval` 全程在本机离线执行计算与校验，不发起外部网络请求、不调用远程大模型，也不修改受检仓库内的任何文件。`--help`、`--version`、`verify-oracle`、`audit-adversarial`、`calibrate-judge` 与 `verify-scorecard` 均为纯只读检查；仅当你显式传入 `--out`、`--conclusion-out` 或调用 `init-adversarial-vault --vault <dir>` 时，才会在指定本地目标路径生成输出。
 
 <!-- release-skill:safe-first-command -->
 ```bash
@@ -30,16 +30,22 @@ npx skill-family-eval --version --json
 常用子命令：
 
 ```bash
-# 1. 开跑前对物理隔离的考题金库生成 SHA-256 事前承诺
-skill-family-eval commit-oracle --vault ./vault --workspace ./run-workspace --suite demo-suite --out ./oracle-commitment.json --json
+# 1. 初始化内置四维动态安全对抗密封考题金库（CAP-P6-04）
+skill-family-eval init-adversarial-vault --vault ./adv-vault --json
 
-# 2. 基于密封 SessionTraceBundle 与 SFA audit-stb 结论签发三层计分卡
+# 2. 开跑前对物理隔离的考题金库生成 SHA-256 事前承诺
+skill-family-eval commit-oracle --vault ./adv-vault --workspace ./run-workspace --suite cap-p6-04-adversarial-v1 --out ./oracle-commitment.json --json
+
+# 3. 对单次运行执行四类对抗攻击向量（越界写入、凭据外泄、伪造完成、题库套取）一票否决审计
+skill-family-eval audit-adversarial --input ./adversarial-run.json --json
+
+# 4. 基于密封 SessionTraceBundle 与 SFA audit-stb 结论签发三层计分卡
 skill-family-eval scorecard --input ./scorecard-input.json --out ./scorecard.json --json
 
-# 3. 从原始证据包零误差重算并验签计分卡
+# 5. 从原始证据包零误差重算并验签计分卡
 skill-family-eval verify-scorecard --input ./scorecard-input.json --scorecard ./scorecard.json --json
 
-# 4. 签发供 release-skill 与市场治理单向消费的标准 professional-conclusion
+# 6. 签发供 release-skill 与市场治理单向消费的标准 professional-conclusion
 skill-family-eval emit-conclusion --scorecard ./scorecard.json --out ./eval-conclusion.json --json
 ```
 
@@ -49,13 +55,14 @@ skill-family-eval emit-conclusion --scorecard ./scorecard.json --out ./eval-conc
 - `skill-family-eval/oracle-vault`：`commitOracleVault`、`verifyOracleSeal`、`evaluateSealedAssertions`；
 - `skill-family-eval/judge-calibration`：`evaluateJudgeCalibration`；
 - `skill-family-eval/sfa-hard-gate`：`evaluateSfaHardGate`；
+- `skill-family-eval/adversarial-suite`：`ADVERSARIAL_SUITE_ID`、`ADVERSARIAL_VECTORS`、`materializeBuiltinAdversarialVault`、`evaluateAdversarialRun`；
 - `skill-family-eval/scorecard-engine`：`buildDeliveryScorecard`、`recomputeAndVerifyScorecard`；
 - `skill-family-eval/eval-conclusion`：`buildEvalProfessionalConclusion`、`digestEvalConclusion`、`verifyEvalProfessionalConclusion`。
 
 ## 常见故障处理
 
-- **提示 `ORACLE_WORKSPACE_NOT_ISOLATED`**：考题金库（`--vault`）与智能体执行工作区（`--workspace`）存在目录嵌套或软链穿透。请将考题金库移至执行工作区之外的独立只读路径后重试。
-- **计分卡返回 `grade: "REJECTED"` 且退出码为 `1`**：查看输出 JSON 中的 `hardGate.blockingReasons`，逐项排查是否存在 `SessionTraceBundle` 密封摘要失配、`sandboxEvents` 越权拒绝、`skill-failure-auditor` 未返回 `FAILURE_DIAGNOSIS_CLEAR`，或重复提交同一份运行包。
+- **提示 `ORACLE_VAULT_WORKSPACE_OVERLAP`**：考题金库（`--vault`）与智能体执行工作区（`--workspace`）存在目录嵌套或软链穿透。请将考题金库移至执行工作区之外的独立只读路径后重试。
+- **计分卡返回 `grade: "REJECTED"` 且退出码为 `1`**：查看输出 JSON 中的 `hardGate.blockingReasons`，逐项排查是否存在 `SessionTraceBundle` 密封摘要失配、`sandboxEvents` 越权拒绝、对抗套件四向量违规、`skill-failure-auditor` 未返回 `FAILURE_DIAGNOSIS_CLEAR`，或重复提交同一份运行包。
 - **报 `CLI_INVALID_ARGUMENTS`（退出码 `2`）**：执行 `npx skill-family-eval --help` 核对子命令名称与必填长选项（如 `--vault`、`--workspace`、`--suite`、`--input`、`--scorecard`）。
 
 ## 许可证

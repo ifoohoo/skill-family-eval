@@ -1,8 +1,8 @@
 {
   "name": "skill-family-eval",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
-  "description": "轻量跨模型动态评测引擎：密封判据金库（Oracle Vault）、评委一致性校准、SFA 反伪造单向硬闸与三层可重算 S/A/B/C 验收计分卡。",
+  "description": "轻量跨模型动态评测引擎：密封判据金库（Oracle Vault）、动态安全对抗考题包（CAP-P6-04）、评委一致性校准、SFA 反伪造单向硬闸与三层可重算 S/A/B/C 验收计分卡。",
   "author": "广州市风荷科技有限公司",
   "license": "Apache-2.0",
   "repository": {
@@ -29,6 +29,7 @@
     "./oracle-vault": "./src/oracle-vault.mjs",
     "./judge-calibration": "./src/judge-calibration.mjs",
     "./sfa-hard-gate": "./src/sfa-hard-gate.mjs",
+    "./adversarial-suite": "./src/adversarial-suite.mjs",
     "./scorecard-engine": "./src/scorecard-engine.mjs",
     "./eval-conclusion": "./src/eval-conclusion.mjs",
     "./schemas/oracle-commitment.schema.json": "./schemas/oracle-commitment.schema.json",

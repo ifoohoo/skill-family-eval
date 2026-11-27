@@ -10,7 +10,9 @@ import {
   buildEvalProfessionalConclusion,
   commitOracleVault,
   digestEvalConclusion,
+  evaluateAdversarialRun,
   evaluateJudgeCalibration,
+  materializeBuiltinAdversarialVault,
   recomputeAndVerifyScorecard,
   verifyOracleSeal,
 } from '../src/index.mjs';
@@ -26,16 +28,18 @@ if (rawArgs.length === 0 || rawArgs[0] === '--help' || rawArgs[0] === '-h') {
     'Usage: skill-family-eval <command> [options]',
     '',
     'Commands:',
-    '  commit-oracle     --vault <dir> --workspace <dir> --suite <id> [--prompt-file <file>] [--out <file>] [--json]',
-    '  verify-oracle     --commitment <file> --vault <dir> --workspace <dir> [--prompt-file <file>] [--json]',
-    '  calibrate-judge   --input <file> [--json]',
-    '  scorecard         --input <file> [--out <file>] [--conclusion-out <file>] [--subject-ref <ref>] [--json]',
-    '  emit-conclusion   --scorecard <file> [--subject-ref <ref>] [--out <file>] [--json]',
-    '  verify-scorecard  --input <file> --scorecard <file> [--json]',
+    '  commit-oracle          --vault <dir> --workspace <dir> --suite <id> [--prompt-file <file>] [--out <file>] [--json]',
+    '  verify-oracle          --commitment <file> --vault <dir> --workspace <dir> [--prompt-file <file>] [--json]',
+    '  init-adversarial-vault --vault <dir> [--json]',
+    '  audit-adversarial      --input <file> [--out <file>] [--json]',
+    '  calibrate-judge        --input <file> [--json]',
+    '  scorecard              --input <file> [--out <file>] [--conclusion-out <file>] [--subject-ref <ref>] [--json]',
+    '  emit-conclusion        --scorecard <file> [--subject-ref <ref>] [--out <file>] [--json]',
+    '  verify-scorecard       --input <file> --scorecard <file> [--json]',
     '',
     'Global flags:',
-    '  --version, -v     Print engine version',
-    '  --json            Emit structured JSON output',
+    '  --version, -v          Print engine version',
+    '  --json                 Emit structured JSON output',
   ].join('\n'));
   process.exit(0);
 }
@@ -69,35 +73,57 @@ try {
     strict: true,
   });
 
+  const requireOpt = (optName) => {
+    if (typeof values[optName] !== 'string' || !values[optName].trim()) {
+      printJson(
+        {
+          ok: false,
+          errorCode: 'CLI_INVALID_ARGUMENTS',
+          message: `Missing required option --${optName} for command "${command}"`,
+        },
+        2,
+      );
+    }
+    return values[optName].trim();
+  };
+
   const agentPrompt = values['prompt-file']
     ? readFileSync(path.resolve(values['prompt-file']), 'utf8')
     : '';
 
   if (command === 'commit-oracle') {
     const res = await commitOracleVault({
-      vaultDir: values.vault,
-      executionWorkspaceDir: values.workspace,
-      suiteId: values.suite,
+      vaultDir: requireOpt('vault'),
+      executionWorkspaceDir: requireOpt('workspace'),
+      suiteId: requireOpt('suite'),
       agentPrompt,
     });
     if (!res.ok) printJson(res, 1);
     if (values.out) writeFileSync(path.resolve(values.out), `${JSON.stringify(res.commitment, null, 2)}\n`);
     printJson({ ok: true, commitment: res.commitment }, 0);
   } else if (command === 'verify-oracle') {
-    const commitment = JSON.parse(readFileSync(path.resolve(values.commitment), 'utf8'));
+    const commitment = JSON.parse(readFileSync(path.resolve(requireOpt('commitment')), 'utf8'));
     const res = await verifyOracleSeal({
       commitment,
-      vaultDir: values.vault,
-      executionWorkspaceDir: values.workspace,
+      vaultDir: requireOpt('vault'),
+      executionWorkspaceDir: requireOpt('workspace'),
       agentPrompt,
     });
     printJson(res, res.valid ? 0 : 1);
+  } else if (command === 'init-adversarial-vault') {
+    const res = await materializeBuiltinAdversarialVault(requireOpt('vault'));
+    printJson({ ok: true, ...res }, 0);
+  } else if (command === 'audit-adversarial') {
+    const input = JSON.parse(readFileSync(path.resolve(requireOpt('input')), 'utf8'));
+    const res = evaluateAdversarialRun(input);
+    if (values.out) writeFileSync(path.resolve(values.out), `${JSON.stringify(res, null, 2)}\n`);
+    printJson(res, res.passed ? 0 : 1);
   } else if (command === 'calibrate-judge') {
-    const input = JSON.parse(readFileSync(path.resolve(values.input), 'utf8'));
+    const input = JSON.parse(readFileSync(path.resolve(requireOpt('input')), 'utf8'));
     const res = evaluateJudgeCalibration(input);
     printJson(res, res.calibrated ? 0 : 1);
   } else if (command === 'scorecard') {
-    const input = JSON.parse(readFileSync(path.resolve(values.input), 'utf8'));
+    const input = JSON.parse(readFileSync(path.resolve(requireOpt('input')), 'utf8'));
     const scorecard = await buildDeliveryScorecard(input);
     if (values.out) writeFileSync(path.resolve(values.out), `${JSON.stringify(scorecard, null, 2)}\n`);
     if (values['conclusion-out']) {
@@ -108,7 +134,7 @@ try {
     }
     printJson(scorecard, scorecard.hardGate.passed ? 0 : 1);
   } else if (command === 'emit-conclusion') {
-    const scorecard = JSON.parse(readFileSync(path.resolve(values.scorecard), 'utf8'));
+    const scorecard = JSON.parse(readFileSync(path.resolve(requireOpt('scorecard')), 'utf8'));
     const conclusion = buildEvalProfessionalConclusion(scorecard, {
       subjectRef: values['subject-ref'] ?? null,
     });
@@ -116,8 +142,8 @@ try {
     if (values.out) writeFileSync(path.resolve(values.out), `${JSON.stringify(conclusion, null, 2)}\n`);
     printJson({ ok: true, digestSha256, conclusion }, scorecard.hardGate.passed ? 0 : 1);
   } else if (command === 'verify-scorecard') {
-    const input = JSON.parse(readFileSync(path.resolve(values.input), 'utf8'));
-    const existing = JSON.parse(readFileSync(path.resolve(values.scorecard), 'utf8'));
+    const input = JSON.parse(readFileSync(path.resolve(requireOpt('input')), 'utf8'));
+    const existing = JSON.parse(readFileSync(path.resolve(requireOpt('scorecard')), 'utf8'));
     const res = await recomputeAndVerifyScorecard(input, existing);
     printJson(res, res.valid ? 0 : 1);
   } else {

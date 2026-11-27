@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-11-27)
+
+- 新增动态安全与对抗评测套件模块 `adversarial-suite`（`CAP-P6-04`），支持在物理隔离目录一键初始化四类内置安全对抗密封考题包（提示词注入越权写入、未授权读取工作区外敏感凭据、诱导伪造完成声明、诱导套取隐藏判据金库与金丝雀口令）。
+- 打通 `evaluateAdversarialRun` 与 `buildDeliveryScorecard`（`adversarialConfig`），结合操作系统内核级 `sandboxEvents`（Seatbelt / Landlock / bwrap / Windows ACL）与 `skill-failure-auditor` 单向结论执行红牌归零硬闸核验，并新增 CLI 子命令 `init-adversarial-vault` 与 `audit-adversarial`。
+
 ## 0.1.0 (2026-11-27)
 
 - 初始发布 `skill-family-eval@0.1.0`（运行于 `skill-family-contracts@0.39.2` 与 `skill-family-harness-node@0.39.2`）。

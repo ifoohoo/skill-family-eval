@@ -22,6 +22,14 @@ export {
 } from './sfa-hard-gate.mjs';
 
 export {
+  ADVERSARIAL_SUITE_ID,
+  ADVERSARIAL_VECTORS,
+  evaluateAdversarialRun,
+  extractVaultCanariesFromDir,
+  materializeBuiltinAdversarialVault,
+} from './adversarial-suite.mjs';
+
+export {
   DEFAULT_BUDGETS,
   DEFAULT_WEIGHTS_BP,
   ENGINE_VERSION,
