@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 (2026-11-29)
+
+- 消除引擎版本号重复事实源：`ENGINE_VERSION` 改为直接从 `packages/skill-eval/package.json` 单一事实源读取，确保计分卡、CLI `--version` 与 `professional-conclusion` 版本标识始终一致。
+- 重整工作区说明、包 README 与公开技术文档站中文表达：统一补齐十个 CLI 子命令与全部 Node.js 公开导出子路径说明，对齐 `S` 级四项厂商与宿主中立硬闸口径，修正工作区历史遗留版本号引用。
+
 ## 0.2.2 (2026-11-27)
 
 - 新增轻量级 `FB-2` 故障回流导入能力 `importReproCaseToVault`（导出于主入口及 `./oracle-vault`）与 CLI 子命令 `import-repro-case --candidate <file> --confirm-digest <sha256> --vault <dir>`：单向消费 `skill-failure-auditor` 导出的脱敏复现候选（`skill-failure-auditor.repro-candidate`），强制校验人工确认摘要与规范化自摘要完全一致，拦截未脱敏密钥/个人宿主机路径、不安全正则断言、软链接目录与重复覆盖，原子写入判据金库回归用例。
