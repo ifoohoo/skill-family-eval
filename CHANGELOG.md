@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 (2026-11-30)
+
+- 补齐正式制品链上游“需求（`REQ-SE-001`）→ 用户故事（`US-SE-001` / `US-SE-002`）→ 给定/触发/预期（GWT）场景”全量双向追溯，并将现役 8 项核心特性全部纳入端到端测试与版本锁闭环。
+- 清理 `artifacts/tests/e2e/test-01.md` 中遗留的已退役原型悬空引用，建立面向 `skill-family-eval` 现役能力与测试套件的 `sft-test-plan.json`、`sft-runs.json` 及 `e2e-test-registry.json`。
+- 新增根目录 `agent-methods.yaml`（默认绑定 `shuorenhua` 中文表达方法），同步升级仓内工程辅助技能为四问结构中文说明并重渲染公开技术文档站。
+
 ## 0.2.3 (2026-11-29)
 
 - 消除引擎版本号重复事实源：`ENGINE_VERSION` 改为直接从 `packages/skill-eval/package.json` 单一事实源读取，确保计分卡、CLI `--version` 与 `professional-conclusion` 版本标识始终一致。
